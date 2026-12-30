@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- Asks this device where it is, and hands that to a telescope's own page on the same home network. That page can't ask
+     by itself: browsers tell only pages that came over https where the device is.
+     The place goes nowhere else: the policy below lets this page load and send nothing. The telescope's page puts its own
+     address behind the #, and gets the place back there. No browser sends that part of an address over the network. -->
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Where is the telescope?</title>
+<style>
+:root{color-scheme:light dark;--bg:#f7f6f2;--card:#fff;--ink:#1c2230;--mut:#5a6272;--line:#d9d7cf;--acc:#8a5a00}
+@media(prefers-color-scheme:dark){:root{--bg:#10141d;--card:#181e2a;--ink:#e8e6df;--mut:#a3abba;--line:#303848;--acc:#f0c25a}}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,sans-serif;max-width:480px;margin:0 auto;padding:32px 20px}
+h1{font-size:1.4rem;margin:0 0 12px}p{margin:0 0 16px}#small{color:var(--mut);font-size:.88rem}
+button,a{display:block;width:100%;box-sizing:border-box;font:inherit;font-weight:650;text-align:center;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px;margin:0 0 10px}
+button{color:var(--card);background:var(--acc);border-color:var(--acc)}
+</style></head><body>
+<h1>Where is the telescope?</h1>
+<p id="text" role="status">This page needs JavaScript.</p>
+<button id="ask" hidden></button>
+<a id="back" hidden>Back to the telescope without it</a>
+<p id="small">The place goes nowhere else, and the telescope keeps it only when you tap Save on its own page.</p>
+<script>
+(function(){
+'use strict';
+var text=document.getElementById('text'),ask=document.getElementById('ask'),back=document.getElementById('back');
+var board=new URLSearchParams(location.hash.slice(1)).get('back')||'';
+// Only names and addresses of a home network, which no router passes on to the internet
+function isAtHome(address){
+  if(/^[a-z0-9-]{1,63}\.local$/.test(address))return true;
+  var parts=address.split('.');
+  return parts.length===4&&parts.every(function(part){return /^(0|[1-9]\d{0,2})$/.test(part)&&part<256})&&
+    (parts[0]==='10'||parts[0]==='192'&&parts[1]==='168'||parts[0]==='172'&&parts[1]>=16&&parts[1]<=31);
+}
+function find(){
+  ask.hidden=back.hidden=true;
+  text.textContent='Asking this device where it is. If it wants to know, allow it.';
+  navigator.geolocation.getCurrentPosition(function(position){
+    var at=position.coords;
+    text.textContent='Going back to the telescope.';
+    location.replace('http://'+board+'/#lat='+at.latitude.toFixed(4)+'&lon='+at.longitude.toFixed(4)+'&acc='+Math.round(at.accuracy));
+    back.hidden=false;
+  },function(error){
+    text.textContent=error.code===1?'This device didn\'t allow it. On an iPhone or iPad, look in Settings under Privacy & Security, Location Services, Safari Websites. Then try again, or go back and type the place.':
+      error.code===3?'This device took too long to find out where it is. Try again, or go back and type the place.':
+      'This device can\'t tell where it is right now. Try again, or go back and type the place.';
+    ask.textContent='Try again';
+    ask.hidden=back.hidden=false;
+  },{enableHighAccuracy:false,timeout:20000,maximumAge:600000});
+}
+// Inside another page, that one could hide what is asked here
+if(window.top!==window.self){
+  text.textContent='This page works only by itself, not inside another one.';
+  return;
+}
+if(!isAtHome(board)){
+  text.textContent='Open this from the telescope\'s own page, with the button "Use this device\'s location". It hands the place to nothing else.';
+  return;
+}
+back.href='http://'+board+'/';
+if(!window.isSecureContext||!navigator.geolocation){
+  text.textContent='This page has to be opened over https, or the browser doesn\'t tell it where the device is.';
+  back.hidden=false;
+  return;
+}
+ask.addEventListener('click',find);
+// Anybody can make a link to this page with the address of another device. So nothing happens without a tap.
+text.textContent='This gives the place of this device to '+board+' on your network. Go on only if you just tapped "Use this device\'s location" on the telescope\'s page. If a link or a message brought you here, close this page.';
+ask.textContent='Yes, give it to the telescope';
+ask.hidden=back.hidden=false;
+})();
+</script></body></html>
