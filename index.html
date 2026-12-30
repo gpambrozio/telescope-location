@@ -37,20 +37,19 @@ function isAtHome(address){
 function find(){
   // Safari keeps a "no" until the page is loaded again
   if(refused)return location.reload();
-  ask.hidden=back.hidden=true;
+  ask.hidden=true;  // the way back stays, however long it takes
   text.textContent='Asking this device where it is. If it wants to know, allow it.';
   navigator.geolocation.getCurrentPosition(function(position){
     var at=position.coords;
     text.textContent='Going back to the telescope.';
     location.replace('http://'+board+'/#lat='+at.latitude.toFixed(4)+'&lon='+at.longitude.toFixed(4)+'&acc='+Math.round(at.accuracy));
-    back.hidden=false;
   },function(error){
     refused=error.code===1;
     text.textContent=error.code===1?'This device didn\'t allow it. On an iPhone or iPad, look in Settings under Privacy & Security, Location Services, Safari Websites. Then try again, or go back and type the place.':
       error.code===3?'This device took too long to find out where it is. Try again, or go back and type the place.':
       'This device can\'t tell where it is right now. Try again, or go back and type the place.';
     ask.textContent='Try again';
-    ask.hidden=back.hidden=false;
+    ask.hidden=false;
   },{enableHighAccuracy:false,timeout:20000,maximumAge:600000});
 }
 // Inside another page, that one could hide what is asked here
